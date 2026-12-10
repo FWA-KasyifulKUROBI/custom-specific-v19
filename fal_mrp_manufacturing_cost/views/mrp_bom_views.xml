@@ -1,0 +1,13 @@
+<odoo>
+	<record id="cds_mrp_bom_form_view_cost" model="ir.ui.view">
+        <field name="name">mrp.bom.form.cost</field>
+        <field name="model">mrp.bom</field>
+        <field name="inherit_id" ref="mrp.mrp_bom_form_view" />
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='product_id']" position="after">
+                <field name="cds_total_material_cost" force_save="1" />
+                <field name="cds_total_operation_cost" force_save="1" />
+            </xpath>
+        </field>
+    </record>
+</odoo>

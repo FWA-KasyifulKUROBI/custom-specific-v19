@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <data>
+        <record id="cdp_connector_rracks_data_fetch_list" model="ir.ui.view">
+            <field name="name">cdp_connector_rracks_data_fetch_list</field>
+            <field name="model">cdp.connector.rracks.data.fetch</field>
+            <field name="arch" type="xml">
+                <list default_order="date desc">
+                    <field name="name"/>
+                    <field name="type"/>
+                    <field name="date"/>
+                    <field name="data"/>
+                </list>
+            </field>
+        </record>
+
+        <record id="cdp_connector_rracks_data_fetch_search" model="ir.ui.view">
+            <field name="name">cdp_connector_rracks_data_fetch_search</field>
+            <field name="model">cdp.connector.rracks.data.fetch</field>
+            <field name="arch" type="xml">
+                <search>
+                    <!-- search-->
+                    <field name="name" string="Name"/>
+                    <field name="full_data" string="Full Data"/>
+
+                    <!-- filter -->
+                    <filter name="filter_type_cnal" string="CNAL" domain="[('type', '=', 'cnal')]"/>
+                    <filter name="filter_type_boc" string="BOC" domain="[('type', '=', 'boc')]"/>
+
+                    <!-- group by -->
+                    <group expand="0" string="Group By">
+                        <filter name="group_by_type" string="Type" context="{'group_by': 'type'}"/>
+                        <filter name="group_by_date" string="Date" context="{'group_by': 'date'}"/>
+                    </group>
+                </search>
+            </field>
+        </record>
+    </data>
+</odoo>
+

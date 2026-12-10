@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="fal_view_batch_payment_form_inherit" model="ir.ui.view">
+        <field name="name">account.batch.payment.form.inherit.ymca</field>
+        <field name="model">account.batch.payment</field>
+        <field name="inherit_id" ref="account_batch_payment.view_batch_payment_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="after">
+                <field name="fal_is_reconciling_queue" invisible="1"/>
+                <div class="alert alert-warning mb-0" invisible="not fal_is_reconciling_queue" role="alert">
+                    This batch payment is currently being reconciled in the background job queue.
+                </div>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="fal_view_batch_payment_search_inherit" model="ir.ui.view">
+        <field name="name">account.batch.payment.search.inherit.ymca</field>
+        <field name="model">account.batch.payment</field>
+        <field name="inherit_id" ref="account_batch_payment.view_batch_payment_search"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='open']" position="after">
+                <filter string="Reconciling in Queue" name="fal_reconciling_in_queue" domain="[('fal_is_reconciling_queue', '=', True)]"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="fal_view_batch_payment_tree_inherit" model="ir.ui.view">
+        <field name="name">account.batch.payment.list.inherit.ymca</field>
+        <field name="model">account.batch.payment</field>
+        <field name="inherit_id" ref="account_batch_payment.view_batch_payment_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='state']" position="after">
+                <field name="fal_is_reconciling_queue" string="In Queue" widget="boolean_toggle" optional="hide" readonly="1"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

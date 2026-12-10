@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="customer_delays_report_filter" model="ir.ui.view">
+        <field name="name">customer.on.time.delivery.report.search</field>
+        <field name="model">customer.on.time.delivery.report</field>
+        <field name="arch" type="xml">
+            <search string="On-time Delivery">
+                <field name="cds_partner_id"/>
+                <field name="cds_product_id"/>
+                <filter string="Effective Date Last Year" name="later_than_a_year_ago" domain="[('cds_date', '&gt;=', ((context_today()-relativedelta(years=1)).strftime('%Y-%m-%d')))]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="customer_delays_report_view_graph" model="ir.ui.view">
+        <field name="name">customer.on.time.delivery.report.view.graph</field>
+        <field name="model">customer.on.time.delivery.report</field>
+        <field name="arch" type="xml">
+            <graph string="On-Time Delivery" sample="1" disable_linking="1">
+                <field name="cds_product_id"/>
+                <field name="cds_on_time_rate" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="action_sale_customer_delays_report" model="ir.actions.act_window">
+        <field name="name">On-time Customer Rate</field>
+        <field name="res_model">customer.on.time.delivery.report</field>
+        <field name="view_mode">graph</field>
+        <field name="search_view_id" ref="customer_delays_report_filter"/>
+        <field name="help">On-Time Customer Delivery</field>
+        <field name="target">current</field>
+        <field name="context">{'search_default_later_than_a_year_ago': 1}</field>
+    </record>
+</odoo>
+

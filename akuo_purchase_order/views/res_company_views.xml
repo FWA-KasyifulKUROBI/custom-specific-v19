@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="res_company_form_akuo_fal" model="ir.ui.view">
+        <field name="name">res.company.form.akuo.fal</field>
+        <field name="model">res.company</field>
+        <field name="inherit_id" ref="base.view_company_form"/>
+        <field name="arch" type="xml">
+
+            <xpath expr="//field[@name='partner_id']" position="before">
+                <field name="fal_company_type"
+                       help="Define the type of the company, which implies a lot of default configuration (COA, Approval flow, ...)"/>
+            </xpath>
+
+            <xpath expr="//field[@name='color']" position="after">
+                <field name="fal_risk"/>
+            </xpath>
+
+        </field>
+    </record>
+
+</odoo>

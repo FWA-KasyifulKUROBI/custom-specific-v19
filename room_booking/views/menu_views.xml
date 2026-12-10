@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Menu Utama Aplikasi (Root Menu) -->
+    <menuitem id="menu_room_booking_root"
+              name="Pemesanan Ruangan"
+              sequence="25"/>
+
+    <!-- Submenu Pemesanan Ruangan -->
+    <menuitem id="menu_pemesanan_ruangan_act"
+              name="Pemesanan Ruangan"
+              parent="menu_room_booking_root"
+              action="action_pemesanan_ruangan"
+              sequence="10"/>
+
+    <!-- Submenu Master Ruangan -->
+    <menuitem id="menu_master_ruangan_act"
+              name="Master Ruangan"
+              parent="menu_room_booking_root"
+              action="action_master_ruangan"
+              sequence="20"/>
+
+</odoo>

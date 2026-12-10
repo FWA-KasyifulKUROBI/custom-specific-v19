@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="account_analytic_account_form_akuo_fal" model="ir.ui.view">
+        <field name="name">account.analytic.account.form.akuo.fal</field>
+        <field name="model">account.analytic.account</field>
+        <field name="inherit_id" ref="analytic.view_account_analytic_account_form"/>
+        <field name="arch" type="xml">
+
+            <xpath expr="//field[@name='plan_id']" position="after">
+                <field name="fal_analytic_account_dev"
+                       help="Flag this analytic account as a DEV (development) account"/>
+            </xpath>
+
+        </field>
+    </record>
+
+</odoo>

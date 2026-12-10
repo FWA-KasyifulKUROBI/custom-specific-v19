@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="fal_view_queue_job_batch_payment_tree" model="ir.ui.view">
+        <field name="name">queue.job.reconcile.list</field>
+        <field name="model">queue.job</field>
+        <field name="arch" type="xml">
+            <list
+                create="false"
+                delete="false"
+                decoration-danger="state == 'failed'"
+                decoration-muted="state == 'done'"
+                decoration-info="state in ('pending', 'enqueued')"
+                decoration-warning="state == 'started'"
+            >
+                <field name="name" string="Description"/>
+                <field name="state" widget="badge" decoration-danger="state == 'failed'" decoration-success="state == 'done'" decoration-info="state in ('pending', 'enqueued')" decoration-warning="state == 'started'"/>
+                <field name="fal_write_off_move_id" optional="show"/>
+                <field name="date_created"/>
+                <field name="date_started" optional="show"/>
+                <field name="date_done" optional="show"/>
+                <field name="exec_time" optional="show" widget="float_time"/>
+                <field name="exc_message" optional="show" string="Error Details"/>
+                <field name="uuid" optional="hide"/>
+                <field name="user_id" optional="show" string="Enqueued By"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="fal_view_queue_job_form_inherit" model="ir.ui.view">
+        <field name="name">queue.job.form.inherit.fal.reconcile</field>
+        <field name="model">queue.job</field>
+        <field name="inherit_id" ref="queue_job.view_queue_job_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='requeue']" position="attributes">
+                <attribute name="invisible">state not in ('failed', 'cancelled')</attribute>
+            </xpath>
+            <xpath expr="//field[@name='channel']" position="after">
+                <field name="fal_write_off_move_id" invisible="not fal_write_off_move_id"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="fal_action_queue_job_batch_payment" model="ir.actions.act_window">
+        <field name="name">Reconciliation Jobs</field>
+        <field name="res_model">queue.job</field>
+        <field name="view_mode">list,form,pivot,graph</field>
+        <field name="domain">[('model_name', 'in', ('account.bank.statement.line', 'account.move.line')), ('method_name', 'in', ('_job_reconcile_batch_payment', '_job_reconcile_statement_lines', '_job_reconcile_move_lines'))]</field>
+        <field name="context">{}</field>
+        <field name="view_id" ref="fal_view_queue_job_batch_payment_tree"/>
+        <field name="search_view_id" ref="queue_job.view_queue_job_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                No reconciliation jobs yet!
+            </p>
+            <p>
+                Jobs will automatically appear here whenever a batch payment or a set of journal items is selected for background reconciliation.
+            </p>
+        </field>
+    </record>
+
+    <menuitem
+        id="fal_menu_queue_job_batch_payment"
+        name="Reconciliation Jobs"
+        action="fal_action_queue_job_batch_payment"
+        parent="queue_job.menu_queue_job_root"
+        sequence="15"
+    />
+</odoo>

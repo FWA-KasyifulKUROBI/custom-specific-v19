@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates>
+    <t t-name="ymca_reconcile_batch_payment_queue_job.BankRecStatementLine" t-inherit="account_accountant.BankRecStatementLine" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('o_button_line')]" position="inside">
+            <span t-if="recordData.fal_is_reconciling_queue" class="badge rounded-pill py-1 px-2 text-warning bg-warning-subtle">
+                <i class="fa fa-spinner fa-spin me-1"/> Reconciling in Queue...
+            </span>
+        </xpath>
+    </t>
+</templates>
+

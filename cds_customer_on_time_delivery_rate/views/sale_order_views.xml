@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="sale_order_view_form_inherit_views" model="ir.ui.view">
+        <field name="name">sale.order.form.inherit.views</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form[1]/sheet[1]/group[@name='sale_header']/group[@name='order_details']/field[@name='date_order']" position="replace"/>
+            <xpath expr="//sheet//group[@name='order_details']//div[label[@for='date_order']]" position="after">
+                <div class="o_row" groups="base.group_no_one" invisible="state in ['sale', 'cancel']">
+                    <field name="date_order" nolabel="1" groups="base.group_no_one" invisible="state in ['sale', 'cancel']" readonly="state in ['cancel', 'sale']"/>
+                    <button name="%(action_sale_customer_delays_report)d" class="oe_link" type="action" context="{'search_default_cds_partner_id': partner_id}" invisible="state in ['sale', 'done'] or not partner_id">
+                        <span invisible="cds_on_time_rate_sales &lt; 0"><field name="cds_on_time_rate_sales" widget="integer" class="oe_inline"/>% On-Time Customer Delivery</span>
+                        <span invisible="cds_on_time_rate_sales &gt;= 0">No On-Time Customer Delivery</span>
+                    </button>
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>
+

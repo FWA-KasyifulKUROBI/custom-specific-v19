@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Pemesanan Ruangan - List View -->
+    <record id="view_pemesanan_ruangan_list" model="ir.ui.view">
+        <field name="name">room.booking.list</field>
+        <field name="model">room.booking</field>
+        <field name="arch" type="xml">
+            <list string="Pemesanan Ruangan"
+                  default_order="name desc"
+                  sample="1"
+                  decoration-info="state == 'draft'"
+                  decoration-warning="state == 'on_going'"
+                  decoration-success="state == 'done'">
+                <field name="name" string="Nomor Pemesanan" decoration-bf="1"/>
+                <field name="booking_name" string="Nama Pemesanan"/>
+                <field name="room_id" string="Ruangan"/>
+                <field name="room_type" string="Tipe Ruangan"/>
+                <field name="booking_date" string="Tanggal Pemesanan"/>
+                <field name="booking_type" string="Tipe Pemesanan"/>
+                <field name="state"
+                       string="Status Pemesanan"
+                       widget="badge"
+                       decoration-info="state == 'draft'"
+                       decoration-warning="state == 'on_going'"
+                       decoration-success="state == 'done'"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- Pemesanan Ruangan - Form View -->
+    <record id="view_pemesanan_ruangan_form" model="ir.ui.view">
+        <field name="name">room.booking.form</field>
+        <field name="model">room.booking</field>
+        <field name="arch" type="xml">
+            <form string="Pemesanan Ruangan">
+                <header>
+                    <!-- Button Proses Pemesanan: Update status Draft ke On Going -->
+                    <button name="action_process"
+                            string="Proses Pemesanan"
+                            type="object"
+                            class="btn-primary"
+                            icon="fa-play"
+                            invisible="state != 'draft'"/>
+
+                    <!-- Button Update ke Status Done -->
+                    <button name="action_done"
+                            string="Selesai"
+                            type="object"
+                            class="btn-success"
+                            icon="fa-check"
+                            invisible="state != 'on_going'"/>
+
+                    <!-- Button Reset ke Draft -->
+                    <button name="action_draft"
+                            string="Set ke Draft"
+                            type="object"
+                            invisible="state == 'draft'"/>
+
+                    <!-- Statusbar: Status Pemesanan -->
+                    <field name="state"
+                           widget="statusbar"
+                           statusbar_visible="draft,on_going,done"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <label for="name" string="Nomor Pemesanan"/>
+                        <h1>
+                            <field name="name" readonly="1"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group string="Informasi Pemesanan">
+                            <field name="booking_name"
+                                   placeholder="Contoh: Rapat Koordinasi Kuartal 4"
+                                   readonly="state != 'draft'"/>
+                            <field name="booking_type"
+                                   widget="radio"
+                                   options="{'horizontal': true}"
+                                   readonly="state != 'draft'"/>
+                            <field name="booking_date"
+                                   readonly="state != 'draft'"/>
+                        </group>
+                        <group string="Informasi Ruangan">
+                            <field name="room_id"
+                                   readonly="state != 'draft'"/>
+                            <field name="room_type"/>
+                            <field name="location"/>
+                            <field name="capacity" string="Kapasitas (Orang)"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Catatan Pemesanan" name="page_note">
+                            <field name="note"
+                                   placeholder="Tambahkan catatan khusus, kebutuhan perlengkapan, atau instruksi pemesanan..."
+                                   readonly="state == 'done'"/>
+                        </page>
+                        <page string="Foto &amp; Fasilitas Ruangan" name="page_photo" invisible="not room_id">
+                            <div class="row align-items-center">
+                                <div class="col-md-5">
+                                    <field name="photo" widget="image" options="{'size': [350, 220]}" readonly="1"/>
+                                </div>
+                                <div class="col-md-7">
+                                    <div class="alert alert-info" role="alert">
+                                        <h5 class="alert-heading"><i class="fa fa-info-circle me-1"/> Detail Ruangan Terpilih</h5>
+                                        <p class="mb-1"><strong>Tipe:</strong> <field name="room_type"/></p>
+                                        <p class="mb-1"><strong>Lokasi:</strong> <field name="location"/></p>
+                                        <p class="mb-0"><strong>Kapasitas:</strong> <field name="capacity"/> Orang</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Pemesanan Ruangan - Search View -->
+    <record id="view_pemesanan_ruangan_search" model="ir.ui.view">
+        <field name="name">room.booking.search</field>
+        <field name="model">room.booking</field>
+        <field name="arch" type="xml">
+            <search string="Cari Pemesanan Ruangan">
+                <field name="name" string="Nomor Pemesanan"/>
+                <field name="booking_name" string="Nama Pemesanan"/>
+                <field name="room_id" string="Ruangan"/>
+                <field name="booking_date" string="Tanggal Pemesanan"/>
+                <separator/>
+                <filter string="Draft" name="filter_draft" domain="[('state', '=', 'draft')]"/>
+                <filter string="On Going" name="filter_on_going" domain="[('state', '=', 'on_going')]"/>
+                <filter string="Done" name="filter_done" domain="[('state', '=', 'done')]"/>
+                <separator/>
+                <filter string="Internal" name="filter_internal" domain="[('booking_type', '=', 'internal')]"/>
+                <filter string="Eksternal" name="filter_external" domain="[('booking_type', '=', 'external')]"/>
+                <separator/>
+                <filter string="Hari Ini" name="filter_today" domain="[('booking_date', '=', context_today().strftime('%Y-%m-%d'))]"/>
+                <group>
+                    <filter string="Status Pemesanan" name="group_by_state" context="{'group_by': 'state'}"/>
+                    <filter string="Ruangan" name="group_by_room" context="{'group_by': 'room_id'}"/>
+                    <filter string="Tanggal Pemesanan" name="group_by_date" context="{'group_by': 'booking_date'}"/>
+                    <filter string="Tipe Pemesanan" name="group_by_type" context="{'group_by': 'booking_type'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- Action Window: Pemesanan Ruangan -->
+    <record id="action_pemesanan_ruangan" model="ir.actions.act_window">
+        <field name="name">Pemesanan Ruangan</field>
+        <field name="res_model">room.booking</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_pemesanan_ruangan_search"/>
+        <field name="context">{'search_default_filter_draft': 0}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Buat Pemesanan Ruangan Baru
+            </p>
+            <p>
+                Kelola pemesanan ruangan berdasarkan nomor pemesanan, verifikasi ketersediaan jadwal, dan pantau status (Draft -> On Going -> Done).
+            </p>
+        </field>
+    </record>
+
+</odoo>

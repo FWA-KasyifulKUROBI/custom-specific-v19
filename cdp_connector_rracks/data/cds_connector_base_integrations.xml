@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE xml>
+<odoo>
+    <data noupdate="1">
+        <record id="cds_connector_base.rracks_fetch_cnal" model="cds.connector.base" forcecreate="1">
+            <field name="active">False</field>
+            <field name="name">RRACKS - Fetch data CNAL</field>
+            <field name="request_type">rest</field>
+            <field name="base_url">https://market.cnal.com/share/market/nh30.json</field>
+            <field name="always_save_raw">False</field>
+            <field name="integration">rracks_fetch_cnal</field>
+            <field name="crons" eval="[(6, 0, [ ref('ir_cron_rracks_fetch_cnal')])]"/>
+        </record>
+        <record id="cds_connector_base.rracks_fetch_boc" model="cds.connector.base" forcecreate="1">
+            <field name="active">False</field>
+            <field name="name">RRACKS - Fetch data BOC</field>
+            <field name="request_type">rest</field>
+            <field name="base_url">https://www.bankofchina.com/sourcedb/whpj/enindex_1619.html</field>
+            <field name="always_save_raw">False</field>
+            <field name="integration">rracks_fetch_boc</field>
+            <field name="crons" eval="[(6, 0, [ ref('ir_cron_rracks_fetch_boc')])]"/>
+        </record>
+    </data>
+</odoo>

@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Master Ruangan - List View -->
+    <record id="view_master_ruangan_list" model="ir.ui.view">
+        <field name="name">room.master.list</field>
+        <field name="model">room.master</field>
+        <field name="arch" type="xml">
+            <list string="Master Ruangan" sample="1">
+                <field name="name" string="Nama Ruangan" decoration-bf="1"/>
+                <field name="room_type" string="Tipe Ruangan"/>
+                <field name="location" string="Lokasi Ruangan"/>
+                <field name="capacity" string="Kapasitas (Orang)"/>
+                <field name="description" string="Keterangan"/>
+                <field name="booking_count" string="Total Pemesanan"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- Master Ruangan - Kanban / Grid View -->
+    <record id="view_master_ruangan_kanban" model="ir.ui.view">
+        <field name="name">room.master.kanban</field>
+        <field name="model">room.master</field>
+        <field name="arch" type="xml">
+            <kanban sample="1" class="o_kanban_mobile">
+                <field name="id"/>
+                <field name="name"/>
+                <field name="room_type"/>
+                <field name="location"/>
+                <field name="capacity"/>
+                <field name="photo"/>
+                <field name="description"/>
+                <field name="booking_count"/>
+                <templates>
+                    <t t-name="card" class="flex-row p-0 overflow-hidden shadow-sm">
+                        <aside class="d-flex align-items-center justify-content-center bg-light" style="width: 130px; min-width: 130px; height: 130px;">
+                            <field t-if="record.photo.raw_value"
+                                   name="photo"
+                                   widget="image"
+                                   class="w-100 h-100"
+                                   options="{'img_class': 'w-100 h-100 object-fit-cover'}"/>
+                            <div t-else="" class="text-muted d-flex flex-column align-items-center">
+                                <i class="fa fa-building fa-2x mb-1"/>
+                                <span class="small">No Photo</span>
+                            </div>
+                        </aside>
+                        <main class="p-3 d-flex flex-column justify-content-between flex-grow-1">
+                            <div>
+                                <div class="d-flex justify-content-between align-items-start mb-1">
+                                    <h5 class="fw-bold mb-0 text-truncate" title="Nama Ruangan">
+                                        <field name="name"/>
+                                    </h5>
+                                    <span class="badge text-bg-primary rounded-pill">
+                                        <field name="location"/>
+                                    </span>
+                                </div>
+                                <div class="text-muted small mb-2">
+                                    <span class="badge text-bg-info me-1">
+                                        <field name="room_type"/>
+                                    </span>
+                                    <span>
+                                        <i class="fa fa-users me-1 text-secondary"/>
+                                        <field name="capacity"/> Orang
+                                    </span>
+                                </div>
+                                <div t-if="record.description.raw_value" class="small text-secondary text-truncate" style="max-width: 220px;">
+                                    <field name="description"/>
+                                </div>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                                <span class="small text-muted">
+                                    <i class="fa fa-calendar-check-o me-1"/>
+                                    <field name="booking_count"/> Pemesanan
+                                </span>
+                            </div>
+                        </main>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <!-- Master Ruangan - Form View -->
+    <record id="view_master_ruangan_form" model="ir.ui.view">
+        <field name="name">room.master.form</field>
+        <field name="model">room.master</field>
+        <field name="arch" type="xml">
+            <form string="Master Ruangan">
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_bookings"
+                                type="object"
+                                class="oe_stat_button"
+                                icon="fa-calendar-check-o">
+                            <field name="booking_count" widget="statinfo" string="Pemesanan"/>
+                        </button>
+                    </div>
+                    <field name="photo" widget="image" class="oe_avatar" options="{'preview_image': 'photo', 'size': [130, 130]}"/>
+                    <div class="oe_title">
+                        <label for="name" string="Nama Ruangan"/>
+                        <h1>
+                            <field name="name" placeholder="Contoh: Meeting Room Aster"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group string="Spesifikasi Ruangan">
+                            <field name="room_type" widget="radio"/>
+                            <field name="location"/>
+                        </group>
+                        <group string="Kapasitas &amp; Status">
+                            <field name="capacity"/>
+                            <field name="active" widget="boolean_toggle"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Keterangan" name="page_description">
+                            <field name="description" placeholder="Masukkan keterangan fasilitas ruangan, perlengkapan proyektor, audio, dll..."/>
+                        </page>
+                        <page string="Riwayat Pemesanan" name="page_bookings">
+                            <field name="booking_ids" readonly="1">
+                                <list string="Daftar Pemesanan" decoration-info="state == 'draft'" decoration-warning="state == 'on_going'" decoration-success="state == 'done'">
+                                    <field name="name" string="Nomor Pemesanan"/>
+                                    <field name="booking_name" string="Nama Pemesanan"/>
+                                    <field name="booking_date" string="Tanggal"/>
+                                    <field name="booking_type" string="Tipe"/>
+                                    <field name="state" widget="badge" decoration-info="state == 'draft'" decoration-warning="state == 'on_going'" decoration-success="state == 'done'"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Master Ruangan - Search View -->
+    <record id="view_master_ruangan_search" model="ir.ui.view">
+        <field name="name">room.master.search</field>
+        <field name="model">room.master</field>
+        <field name="arch" type="xml">
+            <search string="Cari Ruangan">
+                <field name="name" string="Nama Ruangan"/>
+                <field name="room_type"/>
+                <field name="location"/>
+                <separator/>
+                <filter string="Meeting Room Kecil" name="filter_mrk" domain="[('room_type', '=', 'small_meeting')]"/>
+                <filter string="Meeting Room Besar" name="filter_mrb" domain="[('room_type', '=', 'large_meeting')]"/>
+                <filter string="Aula" name="filter_aula" domain="[('room_type', '=', 'hall')]"/>
+                <separator/>
+                <filter string="Lantai 1" name="filter_floor_1" domain="[('location', 'in', ['1A', '1B', '1C'])]"/>
+                <filter string="Lantai 2" name="filter_floor_2" domain="[('location', 'in', ['2A', '2B', '2C'])]"/>
+                <separator/>
+                <filter string="Arsip" name="filter_archived" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter string="Tipe Ruangan" name="group_by_type" context="{'group_by': 'room_type'}"/>
+                    <filter string="Lokasi Ruangan" name="group_by_location" context="{'group_by': 'location'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- Action Window: Master Ruangan (Default Grid / Kanban dan List) -->
+    <record id="action_master_ruangan" model="ir.actions.act_window">
+        <field name="name">Master Ruangan</field>
+        <field name="res_model">room.master</field>
+        <field name="view_mode">kanban,list,form</field>
+        <field name="search_view_id" ref="view_master_ruangan_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Tambahkan Master Ruangan Baru
+            </p>
+            <p>
+                Kelola daftar ruangan, tipe ruangan (Meeting Room Kecil/Besar, Aula), lokasi, foto, dan kapasitas.
+            </p>
+        </field>
+    </record>
+
+</odoo>

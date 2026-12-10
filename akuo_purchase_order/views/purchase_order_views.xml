@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="purchase_order_form_akuo_fal" model="ir.ui.view">
+        <field name="name">purchase.order.form.akuo.fal</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_form"/>
+        <field name="arch" type="xml">
+
+            <xpath expr="//field[@name='picking_type_id']" position="after">
+                <field name="fal_budget"
+                       help="To differentiate if this PO is under budget or not (used in Approval rule)"/>
+            </xpath>
+
+            <xpath expr="//page[@name='purchase_delivery_invoice']//field[@name='payment_term_id']" position="after">
+                <field name="fal_analytic_account_of_activity"
+                       help="Analytic account on the Activity plan (used in approval)"/>
+                <field name="fal_analytic_account_of_cost_center"
+                       help="Analytic account on the Cost Center plan (used in approval)"/>
+                <field name="fal_analytic_account_of_temporary_project"
+                       help="Analytic account on the Temporary Project plan (used in approval)"/>
+                <field name="fal_business_opportunity"
+                       help="Analytic account on the Business Opportunity plan"/>
+            </xpath>
+
+        </field>
+    </record>
+
+</odoo>

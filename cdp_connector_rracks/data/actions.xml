@@ -1,0 +1,41 @@
+<odoo>
+    <data noupdate="1">
+        <record id="ir_cron_rracks_fetch_cnal" model="ir.cron" forcecreate="1">
+            <field name="active" eval="False"/>
+            <field name="name">[son.bui] [cron] cdp - Fetch data CNAL</field>
+            <field name="model_id" ref="cdp_connector_rracks.model_cds_connector_base"/>
+            <field name="state">code</field>
+            <field name="code">
+today = datetime.datetime.now().weekday()
+if today in (5, 6):
+    pass
+else:
+    env.ref("cds_connector_base.rracks_fetch_cnal").with_delay(
+        identity_key=f"rrakcs_fetch_cnal",
+        description=f"Fetch data CNAL",
+        priority=10,
+        ).rracks_fetch_cnal()
+            </field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">days</field>
+            <field name="nextcall" eval="(DateTime.now() + relativedelta(days=1)).replace(hour=4, minute=0, second=0, microsecond=0)"/>
+        </record>
+
+        <record id="ir_cron_rracks_fetch_boc" model="ir.cron" forcecreate="1">
+            <field name="active" eval="False"/>
+            <field name="name">[son.bui] [cron] cdp - Fetch data BOC</field>
+            <field name="model_id" ref="cdp_connector_rracks.model_cds_connector_base"/>
+            <field name="state">code</field>
+            <field name="code">
+env.ref("cds_connector_base.rracks_fetch_boc").with_delay(
+    identity_key=f"rrakcs_fetch_boc",
+    description=f"Fetch data BOC",
+    priority=10,
+    ).rracks_fetch_boc()
+            </field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">days</field>
+            <field name="nextcall" eval="(DateTime.now() + relativedelta(days=1)).replace(hour=4, minute=0, second=0, microsecond=0)"/>
+        </record>
+    </data>
+</odoo>

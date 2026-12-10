@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <data>
+        <record id="action_cdp_connector_rracks_data_fetch_list" model="ir.actions.act_window">
+            <field name="name">Data Fetch</field>
+            <field name="type">ir.actions.act_window</field>
+            <field name="res_model">cdp.connector.rracks.data.fetch</field>
+            <field name="view_mode">list,form</field>
+            <field name="domain">[]</field>
+            <field name="context">{'group_by': 'type'}</field>
+            <field name="help" type="html">
+                <p class="oe_view_nocontent_create">
+                    No data . 
+                </p>
+            </field>
+        </record>
+
+        <menuitem
+            id="cdp_connector_rracks_data"
+            parent="cds_connector_base.cds_connector_base_root"
+            name="Data RRACKS"
+            sequence="20"/>
+        <menuitem
+            id="cdp_connector_rracks_data_fetch"
+            parent="cdp_connector_rracks_data"
+            action="action_cdp_connector_rracks_data_fetch_list"
+            name="Data Fetch"
+            sequence="100"/>
+    </data>
+</odoo>

@@ -1,0 +1,42 @@
+<odoo>
+    <record id="fal_mrp_production_cost_tree_view_inherit" model="ir.ui.view">
+        <field name="name">fal_mrp_production_cost_tree_view_inherit</field>
+        <field name="model">mrp.production</field>
+        <field name="inherit_id" ref="mrp.mrp_production_tree_view" />
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='company_id'][2]" position="before">
+                <field name="cds_standard_material_cost_type" optional="show" />
+                <field
+                    name="cds_standard_material_cost"
+                    sum="Total standard Material Cost"
+                    optional="show"
+                />
+                <field
+                    name="cds_standard_operation_cost"
+                    sum="Total standard Operation Cost"
+                    optional="show"
+                />
+                <field
+                    name="fal_total_component_cost"
+                    sum="Total Component Cost"
+                    optional="show"
+                />
+                <field
+                    name="fal_total_operation_cost"
+                    sum="Total Operation Cost"
+                    optional="show"
+                />
+                <field
+                    name="fal_total_mrp_cost"
+                    sum="Total Manufacture Cost"
+                    optional="show"
+                />
+                <field
+                    name="fal_total_unit_cost"
+                    sum="Total Unit Cost"
+                    optional="show"
+                />
+            </xpath>
+        </field>
+    </record>
+</odoo>

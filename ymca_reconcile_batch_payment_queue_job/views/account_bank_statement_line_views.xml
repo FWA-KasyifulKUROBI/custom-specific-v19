@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="fal_view_bank_statement_line_kanban_bank_rec_widget_inherit" model="ir.ui.view">
+        <field name="name">account.bank.statement.line.kanban.bank_rec_widget.inherit.ymca</field>
+        <field name="model">account.bank.statement.line</field>
+        <field name="inherit_id" ref="account_accountant.view_bank_statement_line_kanban_bank_rec_widget"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='is_reconciled']" position="after">
+                <field name="fal_is_reconciling_queue"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Inherit standard Journal Items search view to exclude fully reconciled lines -->
+    <record id="fal_view_account_move_line_filter_inherit_reconciled" model="ir.ui.view">
+        <field name="name">account.move.line.search.inherit.unreconciled</field>
+        <field name="model">account.move.line</field>
+        <field name="inherit_id" ref="account.view_account_move_line_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='reconcilable_account']" position="attributes">
+                <attribute name="domain">[('reconciled', '=', False), ('account_id.reconcile', '=', True), ('balance', '!=', 0)]</attribute>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Inherit Accountant Reconciliation search view to exclude fully reconciled lines -->
+    <record id="fal_view_account_move_line_reconcile_search_inherit" model="ir.ui.view">
+        <field name="name">account.move.line.reconcile.search.inherit.unreconciled</field>
+        <field name="model">account.move.line</field>
+        <field name="inherit_id" ref="account_accountant.view_account_move_line_reconcile_search"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='reconcilable_account']" position="attributes">
+                <attribute name="domain">[('reconciled', '=', False), ('account_id.reconcile', '=', True), ('balance', '!=', 0)]</attribute>
+            </xpath>
+        </field>
+    </record>
+</odoo>
+

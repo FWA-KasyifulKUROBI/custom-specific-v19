@@ -1,0 +1,15 @@
+<odoo>
+    <record id="fal_mrp_production_cost_tree_view_inherit_stock_valuation" model="ir.ui.view">
+        <field name="name">fal_mrp_production_cost_tree_view_inherit_stock_valuation</field>
+        <field name="model">stock.valuation.layer</field>
+        <field name="inherit_id" ref="stock_account.stock_valuation_layer_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='value']" position="after">
+                <field name="fal_total_component_cost" sum="Total Component Cost" optional="show"/>
+                <field name="fal_total_operation_cost" sum="Total Operation Cost" optional="show"/>
+                <field name="fal_total_mrp_cost" sum="Total Manufacture Cost" optional="show"/>
+                <field name="fal_total_unit_cost" sum="Total Unit Cost" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
