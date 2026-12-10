@@ -445,28 +445,37 @@ class QueueJob(models.Model):
     def requeue(self):
         """Synchronize linked write-off journal entry back to 'draft' and log retry in chatter on requeue."""
         res = super().requeue()
-        for job in self.filtered(lambda j: j.state == "pending"):
-            if job.method_name not in ALL_RECONCILIATION_JOB_METHODS and not job.fal_write_off_move_id:
-                continue
-            move = job._fal_get_write_off_move()
-            if move and move.exists():
-                move_sudo = move.sudo().with_company(move.company_id).with_context(
-                    tracking_disable=True,
-                    mail_create_nolog=True,
-                    mail_notrack=True,
-                )
-                if move_sudo.state == "cancel":
-                    move_sudo.button_draft()
-                    _logger.info(
-                        "[YMCA_QUEUE_JOB] Reset cancelled write-off move #%s (%s) to draft on requeue for job #%s",
-                        move_sudo.id,
-                        move_sudo.name,
-                        job.id,
-                    )
-            job._fal_post_chatter_note(
-                _("Job requeued by %(user)s for retry.", user=self.env.user.name)
+        requeued_jobs = self.filtered(
+            lambda j: j.state == "pending"
+            and (j.method_name in ALL_RECONCILIATION_JOB_METHODS or j.fal_write_off_move_id)
+        )
+        if requeued_jobs:
+            _logger.info(
+                "[YMCA_QUEUE_JOB] Requeued job(s) %s by user %s (id=%s)",
+                requeued_jobs.ids,
+                self.env.user.name,
+                self.env.user.id,
             )
-        self.env["account.move"].flush_model(["state"])
+            for job in requeued_jobs:
+                move = job._fal_get_write_off_move()
+                if move and move.exists():
+                    move_sudo = move.sudo().with_company(move.company_id).with_context(
+                        tracking_disable=True,
+                        mail_create_nolog=True,
+                        mail_notrack=True,
+                    )
+                    if move_sudo.state == "cancel":
+                        move_sudo.button_draft()
+                        _logger.info(
+                            "[YMCA_QUEUE_JOB] Reset cancelled write-off move #%s (%s) to draft on requeue for job #%s",
+                            move_sudo.id,
+                            move_sudo.name,
+                            job.id,
+                        )
+                job._fal_post_chatter_note(
+                    _("Job requeued by %(user)s for retry.", user=self.env.user.name)
+                )
+            self.env["account.move"].flush_model(["state"])
         return res
 
     # Cluedoo Super
