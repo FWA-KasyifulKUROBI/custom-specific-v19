@@ -2,7 +2,7 @@
 # Part of Odoo - Cluedoo Edition. Ask Falinwa / Cluedoo representative for full copyright and licensing details.
 {
     "name": "YMCA : Reconcile Payment Batch With Job Queue",
-    "version": "19.0.10.0.0",
+    "version": "19.0.10.0.1",
     "license": "OPL-1",
     "summary": "YMCA : Reconcile batch payments and journal items in background using Job Queue",
     "category": "Accounting/Accounting",
