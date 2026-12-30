@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Shared logic: SN names with several lots on different products in GME LOG.
+         Each action is available in Lots/Serial Numbers > list > Actions
+         (stock managers only). They work on the whole company, not on the selection. -->
+
+    <record id="action_audit_duplicate_sn" model="ir.actions.server">
+        <field name="name">[FAL] GME - Audit SN en double</field>
+        <field name="model_id" ref="stock.model_stock_lot"/>
+        <field name="binding_model_id" ref="stock.model_stock_lot"/>
+        <field name="binding_view_types">list</field>
+        <field name="group_ids" eval="[Command.set([ref('stock.group_stock_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+company = env['res.company'].search([('name', '=', 'GME LOG')], limit=1)
+domain = [('company_id', 'in', [company.id, False])]
+rows = env['stock.lot'].search_read(domain, ['name', 'product_id'])
+products_by_name = {}
+for r in rows:
+    products_by_name.setdefault(r['name'], set()).add(r['product_id'] and r['product_id'][0])
+dup_names = [n for n, p in products_by_name.items() if len(p) > 1]
+
+def is_used(lot):
+    return bool(env['stock.move.line'].search_count([('lot_id', '=', lot.id)])
+                or env['stock.quant'].search_count([('lot_id', '=', lot.id), ('quantity', '!=', 0)]))
+
+counts = {'1': 0, '2': 0, '3': 0}
+lines = []
+for name in sorted(dup_names):
+    group = env['stock.lot'].search(domain + [('name', '=', name)])
+    used = group.filtered(is_used)
+    if len(used) > 1:
+        cat = '3'
+    elif used:
+        cat = '1'
+    else:
+        cat = '2'
+    counts[cat] += 1
+    if cat != '1':
+        lines.append("%s | %s | %s" % (
+            'CONFLIT (plusieurs utilisés)' if cat == '3' else 'AUCUN UTILISÉ',
+            name,
+            ", ".join("%s #%s%s" % (l.product_id.default_code or l.product_id.display_name, l.id,
+                                     ' (utilisé)' if l in used else '') for l in group)))
+
+msg = ("SN actifs en double : %s\n"
+       "  1. Un seul utilisé, autres vides (archivables automatiquement) : %s\n"
+       "  2. Aucun utilisé (à décider par GME) : %s\n"
+       "  3. Plusieurs utilisés (conflit, vérification physique) : %s\n\n"
+       % (len(dup_names), counts['1'], counts['2'], counts['3']))
+if lines:
+    msg += "Détail des cas 2 et 3 (200 premiers) :\n" + "\n".join(lines[:200])
+raise UserError(msg)
+]]></field>
+    </record>
+
+    <record id="action_archive_unused_duplicate_sn" model="ir.actions.server">
+        <field name="name">[FAL] GME - Archiver les SN en double jamais utilisés</field>
+        <field name="model_id" ref="stock.model_stock_lot"/>
+        <field name="binding_model_id" ref="stock.model_stock_lot"/>
+        <field name="binding_view_types">list</field>
+        <field name="group_ids" eval="[Command.set([ref('stock.group_stock_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# Only case 1: the SN is used on exactly one product, the other lots with the
+# same name have no move and no stock -> archive those empty lots.
+# Cases 2 and 3 are left untouched (they need a decision from GME).
+company = env['res.company'].search([('name', '=', 'GME LOG')], limit=1)
+domain = [('company_id', 'in', [company.id, False])]
+rows = env['stock.lot'].search_read(domain, ['name', 'product_id'])
+products_by_name = {}
+for r in rows:
+    products_by_name.setdefault(r['name'], set()).add(r['product_id'] and r['product_id'][0])
+dup_names = [n for n, p in products_by_name.items() if len(p) > 1]
+
+def is_used(lot):
+    return bool(env['stock.move.line'].search_count([('lot_id', '=', lot.id)])
+                or env['stock.quant'].search_count([('lot_id', '=', lot.id), ('quantity', '!=', 0)]))
+
+to_archive = env['stock.lot']
+for name in dup_names:
+    group = env['stock.lot'].search(domain + [('name', '=', name)])
+    used = group.filtered(is_used)
+    if len(used) == 1:
+        to_archive |= (group - used)
+
+for lot in to_archive:
+    lot.message_post(body="Archivé : SN en double jamais utilisé (le même SN est utilisé sur un autre produit).")
+to_archive.write({'active': False})
+log("Archived %s unused duplicate SN: %s" % (len(to_archive), to_archive.ids))
+action = {
+    'type': 'ir.actions.client',
+    'tag': 'display_notification',
+    'params': {
+        'title': 'SN en double',
+        'message': '%s SN jamais utilisés archivés.' % len(to_archive),
+        'type': 'success',
+        'sticky': True,
+    },
+}
+]]></field>
+    </record>
+</odoo>

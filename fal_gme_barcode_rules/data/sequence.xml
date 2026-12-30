@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- SN for products without chip. Change prefix/padding here in the UI
+         (Settings > Technical > Sequences) once GME has chosen its format. -->
+    <record id="sequence_no_chip_serial" model="ir.sequence">
+        <field name="name">GME - SN for products without chip</field>
+        <field name="code">fal.gme.no.chip.serial</field>
+        <field name="prefix">NC</field>
+        <field name="padding">7</field>
+        <field name="number_increment">1</field>
+        <field name="number_next">1</field>
+    </record>
+</odoo>

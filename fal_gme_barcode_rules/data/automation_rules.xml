@@ -1,0 +1,702 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="automation_block_products_qty" model="base.automation">
+        <field name="name">[FAL] GME - Block products not in the order and quantity above demand</field>
+        <field name="model_id" ref="stock.model_stock_move_line"/>
+        <field name="trigger">on_create_or_write</field>
+        <!-- Only open moves, and only when the scanned data changes: a product
+             edit (code, barcode...) must not re-check the product's history. -->
+        <field name="filter_domain">[("company_id.name", "=", "GME LOG"), ("state", "not in", ["done", "cancel"])]</field>
+        <field name="trigger_field_ids" eval="[Command.set([
+            ref('stock.field_stock_move_line__lot_id'),
+            ref('stock.field_stock_move_line__lot_name'),
+            ref('stock.field_stock_move_line__product_id'),
+            ref('stock.field_stock_move_line__quantity'),
+            ref('stock.field_stock_move_line__picked'),
+        ])]"/>
+    </record>
+    <record id="automation_block_products_qty_code" model="ir.actions.server">
+        <field name="name">[FAL] GME - Block products not in the order and quantity above demand</field>
+        <field name="model_id" ref="stock.model_stock_move_line"/>
+        <field name="usage">base_automation</field>
+        <field name="base_automation_id" ref="automation_block_products_qty"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+for line in records:
+    picking = line.picking_id
+    if not picking or not picking.sale_id or not line.product_id:
+        continue
+
+    product = line.product_id
+    is_fr = (env.user.lang or '').startswith('fr')
+
+    # 1. Product must be in the sale order
+    sale_moves = picking.move_ids.filtered(lambda m: m.sale_line_id)
+    if product not in sale_moves.mapped('product_id'):
+        if is_fr:
+            raise UserError(
+                "Le produit %s ne fait pas partie de la commande client %s et ne peut pas être ajouté à ce transfert."
+                % (product.display_name, picking.sale_id.name)
+            )
+        raise UserError(
+            "%s is not in the sale order %s and can't be added to this transfer."
+            % (product.display_name, picking.sale_id.name)
+        )
+
+    # 2. Quantity picked must not exceed what the sale order asks for on this transfer
+    #    (only picked lines count; reserved-only lines may go to a backorder)
+    allowed_qty = sum(sale_moves.filtered(lambda m: m.product_id == product).mapped('product_qty'))
+    done_qty = sum(
+        picking.move_line_ids.filtered(lambda l: l.product_id == product and l.picked).mapped('quantity_product_uom')
+    )
+    tolerance = (product.uom_id.rounding or 0.01) / 2
+
+    if done_qty > allowed_qty + tolerance:
+        uom = product.uom_id.name
+        if is_fr:
+            raise UserError(
+                "Quantité trop élevée pour %s : %s %s scanné(s), mais la commande client %s n'en prévoit que %s %s sur ce transfert."
+                % (product.display_name, done_qty, uom, picking.sale_id.name, allowed_qty, uom)
+            )
+        raise UserError(
+            "Too much quantity for %s: %s %s scanned, but the sale order %s only plans %s %s on this transfer."
+            % (product.display_name, done_qty, uom, picking.sale_id.name, allowed_qty, uom)
+        )
+]]></field>
+    </record>
+
+    <record id="automation_block_sn_duplicate_companion" model="base.automation">
+        <field name="name">[FAL] GME - Block SN of another product or attributed to another employee</field>
+        <field name="model_id" ref="stock.model_stock_move_line"/>
+        <field name="trigger">on_create_or_write</field>
+        <!-- Only open moves, and only when the scanned data changes: a product
+             edit (code, barcode...) must not re-check the product's history. -->
+        <field name="filter_domain">[("picking_type_id.use_create_lots", "=", True), ("state", "not in", ["done", "cancel"])]</field>
+        <field name="trigger_field_ids" eval="[Command.set([
+            ref('stock.field_stock_move_line__lot_id'),
+            ref('stock.field_stock_move_line__lot_name'),
+            ref('stock.field_stock_move_line__product_id'),
+            ref('stock.field_stock_move_line__quantity'),
+            ref('stock.field_stock_move_line__picked'),
+        ])]"/>
+    </record>
+    <record id="automation_block_sn_duplicate_companion_code" model="ir.actions.server">
+        <field name="name">[FAL] GME - Block SN of another product or attributed to another employee</field>
+        <field name="model_id" ref="stock.model_stock_move_line"/>
+        <field name="usage">base_automation</field>
+        <field name="base_automation_id" ref="automation_block_sn_duplicate_companion"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+for line in records:
+    # Only for GME LOG
+    if line.company_id.name != 'GME LOG' or not line.product_id:
+        continue
+
+    # Existing SN picked or new SN typed/scanned
+    sn = (line.lot_id.name or line.lot_name or '').strip()
+    if not sn:
+        continue
+
+    is_fr = (env.user.lang or '').startswith('fr')
+    company_domain = ('company_id', 'in', [line.company_id.id, False])
+
+    # 1. SN already used for another product.
+    #    Only checked for a NEW SN (typed/scanned name, no lot yet): an existing
+    #    lot on the line always belongs to the line's product, so it is legit.
+    other_lots = env['stock.lot']
+    if not line.lot_id:
+        other_lots = env['stock.lot'].search([
+            ('name', '=', sn),
+            ('product_id', '!=', line.product_id.id),
+            company_domain,
+        ])
+
+    if other_lots:
+        used_lots = other_lots.filtered(
+            lambda l: env['stock.move.line'].search_count([('lot_id', '=', l.id)])
+            or env['stock.quant'].search_count([('lot_id', '=', l.id), ('quantity', '!=', 0)])
+        )
+        other_lot = (used_lots or other_lots)[0]
+        if is_fr:
+            msg = ("Le numéro de série %s est déjà utilisé pour le produit %s et ne peut pas être utilisé pour %s."
+                   % (sn, other_lot.product_id.display_name, line.product_id.display_name))
+            if not used_lots:
+                msg += ("\n\nCe numéro de série n'a jamais été utilisé (aucun mouvement, aucun stock) : "
+                        "un responsable de stock peut l'archiver (fiche du numéro de série, ou confirmation dans l'application Code-barres), puis réessayer.")
+        else:
+            msg = ("Serial number %s is already used for %s and can't be used for %s."
+                   % (sn, other_lot.product_id.display_name, line.product_id.display_name))
+            if not used_lots:
+                msg += ("\n\nThis serial number was never used (no move, no stock): "
+                        "a stock manager can archive it (serial number form, or confirmation in the Barcode app), then try again.")
+        raise UserError(msg)
+
+    # 1b. Same NEW SN typed on another product in an open transfer (this one
+    #     or another): no lot exists yet, so check 1 can't see it.
+    if not line.lot_id:
+        other_line = env['stock.move.line'].search([
+            ('id', '!=', line.id),
+            ('lot_name', '=', sn),
+            ('lot_id', '=', False),
+            ('product_id', '!=', line.product_id.id),
+            ('state', 'not in', ['done', 'cancel']),
+            company_domain,
+        ], limit=1)
+        if other_line:
+            if is_fr:
+                raise UserError(
+                    "Le numéro de série %s est déjà saisi pour %s sur le transfert %s et ne peut pas être utilisé pour %s."
+                    % (sn, other_line.product_id.display_name, other_line.reference or '-', line.product_id.display_name)
+                )
+            raise UserError(
+                "Serial number %s is already entered for %s on transfer %s and can't be used for %s."
+                % (sn, other_line.product_id.display_name, other_line.reference or '-', line.product_id.display_name)
+            )
+
+    # 2. New SN on a chip product must start with E0 (also when typed in the edit form)
+    CATEG_IDS = [563, 568, 560, 682, 567, 562, 680, 684, 1484, 1475, 1645, 1648, 1649, 1653, 1660, 1487]
+    is_new_sn = not line.lot_id and bool(line.lot_name)
+    if (is_new_sn and line.product_id.tracking != 'none'
+            and not sn.startswith('NC-TMP-') and not sn.upper().startswith('E0')):
+        no_chip = env['product.product'].search_count([
+            ('id', '=', line.product_id.id),
+            ('categ_id', 'child_of', CATEG_IDS),
+        ])
+        if not no_chip:
+            if is_fr:
+                raise UserError(
+                    "Numéro de série %s refusé pour %s : un numéro de puce doit commencer par E0."
+                    % (sn, line.product_id.display_name)
+                )
+            raise UserError(
+                "Serial number %s refused for %s: a chip number must start with E0."
+                % (sn, line.product_id.display_name)
+            )
+
+    # 3. SN attributed to another employee (companion), except on returns/receipts
+    is_return = bool(line.move_id.origin_returned_move_id) or line.picking_code == 'incoming'
+    if is_return:
+        continue
+
+    lot = line.lot_id or env['stock.lot'].search([
+        ('name', '=', sn),
+        ('product_id', '=', line.product_id.id),
+        company_domain,
+    ], limit=1)
+
+    companion = lot.x_studio_companion if lot else False
+    recipient = line.picking_id.partner_id
+
+    # Allowed if the SN is attributed to the person this transfer is for
+    if companion and companion != recipient:
+        if is_fr:
+            raise UserError(
+                "Le numéro de série %s est attribué en compagnon à %s et ne peut pas être scanné pour %s."
+                % (sn, companion.display_name, recipient.display_name or '-')
+            )
+        raise UserError(
+            "Serial number %s is attributed to employee %s and can't be scanned for %s."
+            % (sn, companion.display_name, recipient.display_name or '-')
+        )
+]]></field>
+    </record>
+
+    <record id="automation_block_sn_format" model="base.automation">
+        <field name="name">[FAL] GME - Block transfer if chip SN missing or not starting with E0</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="trigger">on_create_or_write</field>
+        <field name="filter_pre_domain">[("state", "!=", "done"), ("picking_type_id.use_create_lots", "=", True)]</field>
+        <field name="filter_domain">[("state", "=", "done"), ("picking_type_id.use_create_lots", "=", True)]</field>
+        <field name="trigger_field_ids" eval="[Command.set([ref('stock.field_stock_picking__state')])]"/>
+    </record>
+    <record id="automation_block_sn_format_code" model="ir.actions.server">
+        <field name="name">[FAL] GME - Block transfer if chip SN missing or not starting with E0</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="usage">base_automation</field>
+        <field name="base_automation_id" ref="automation_block_sn_format"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# Block transfer if SN not set / wrong format (new flow, no MO)
+# Only SNs created by this transfer are checked: existing SNs were
+# checked when they were created, or are old stock from the MO era.
+
+# Categories of products without an SN chip
+CATEG_IDS = [563, 568, 560, 682, 567, 562, 680, 684, 1484, 1475, 1645, 1648, 1649, 1653, 1660, 1487]
+no_chip_categs = env['product.category'].search([('id', 'child_of', CATEG_IDS)])
+
+is_fr = (env.user.lang or '').startswith('fr')
+
+# Optional: CLuedoo "No Tracking" locations (Location Status module).
+# The SN is optional between two No Tracking locations, so this rule skips
+# those lines too. Without the CLuedoo module, the fields do not exist and
+# the rule works as before (Create New on the operation type decides).
+Location = env['stock.location']
+use_no_tracking = 'fal_location_status_id' in Location._fields
+if use_no_tracking:
+    status_model = Location._fields['fal_location_status_id'].comodel_name
+    use_no_tracking = 'cds_is_no_tracking' in env[status_model]._fields
+
+for picking in records:
+    if picking.company_id.name != 'GME LOG':
+        continue
+
+    missing = []
+    wrong_format = []
+
+    for ml in picking.move_line_ids.sorted(key=lambda l: l.product_id.display_name or ''):
+        product = ml.product_id
+        if not product or product.tracking == 'none' or product.categ_id in no_chip_categs:
+            continue
+        # Only lines actually picked (not the ones going to a backorder)
+        if not ml.picked or not ml.quantity:
+            continue
+
+        # From a No Tracking location to a No Tracking location: no SN needed
+        if (use_no_tracking
+                and ml.location_id.fal_location_status_id.cds_is_no_tracking
+                and ml.location_dest_id.fal_location_status_id.cds_is_no_tracking):
+            continue
+
+        # Existing SNs (created before this transfer) are not checked again
+        if ml.lot_id and ml.lot_id.create_date < picking.create_date:
+            continue
+
+        sn = (ml.lot_id.name or ml.lot_name or '').strip()
+        if not sn:
+            missing.append("\t- %s" % product.display_name)
+        elif not sn.upper().startswith('E0'):
+            wrong_format.append("\t- %s : %s" % (product.display_name, sn))
+
+    if not missing and not wrong_format:
+        continue
+
+    if is_fr:
+        mssg_error = "Impossible de valider le transfert\n\n"
+        if missing:
+            mssg_error += "Numéro de série (puce) manquant :\n" + "\n".join(missing) + "\n\n"
+        if wrong_format:
+            mssg_error += "Numéro de série au mauvais format (doit commencer par E0) :\n" + "\n".join(wrong_format) + "\n"
+    else:
+        mssg_error = "The transfer can't be validated\n\n"
+        if missing:
+            mssg_error += "Missing serial number (chip):\n" + "\n".join(missing) + "\n\n"
+        if wrong_format:
+            mssg_error += "Serial number in the wrong format (must start with E0):\n" + "\n".join(wrong_format) + "\n"
+
+    raise UserError(mssg_error)
+]]></field>
+    </record>
+
+    <record id="automation_update_companion" model="base.automation">
+        <field name="name">[FAL] GME - Update Salarié Client (companion) in the SN</field>
+        <field name="model_id" ref="stock.model_stock_lot"/>
+        <field name="trigger">on_create_or_write</field>
+        <field name="trigger_field_ids" eval="[Command.set([ref('fal_serial_number_last_move.field_stock_lot__fal_last_move_partner')])]"/>
+    </record>
+    <record id="automation_update_companion_code" model="ir.actions.server">
+        <field name="name">[FAL] GME - Update Salarié Client (companion) in the SN</field>
+        <field name="model_id" ref="stock.model_stock_lot"/>
+        <field name="usage">base_automation</field>
+        <field name="base_automation_id" ref="automation_update_companion"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+for record in records:
+    if record.fal_last_move_partner and record.x_studio_companion != record.fal_last_move_partner:
+        record.write({'x_studio_companion': record.fal_last_move_partner.id})
+]]></field>
+    </record>
+
+    <record id="automation_last_move_new_sn" model="base.automation">
+        <field name="name">[FAL] GME - Record last move and Salarié Client on SN created at validation</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="trigger">on_create_or_write</field>
+        <field name="filter_pre_domain">[("state", "!=", "done")]</field>
+        <field name="filter_domain">[("state", "=", "done"), ("company_id.name", "=", "GME LOG")]</field>
+        <field name="trigger_field_ids" eval="[Command.set([ref('stock.field_stock_picking__state')])]"/>
+    </record>
+    <record id="automation_last_move_new_sn_code" model="ir.actions.server">
+        <field name="name">[FAL] GME - Record last move and Salarié Client on SN created at validation</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="usage">base_automation</field>
+        <field name="base_automation_id" ref="automation_last_move_new_sn"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# The module fal_serial_number_last_move records the last move of an SN when a
+# transfer is validated, but not for the SNs created by that same validation
+# (Create New: M62/AFF/, V9/SSORTNEW/...). Those SNs had no last move, so no
+# Salarié Client until the next transfer (OUT). This rule records the last move
+# and the Salarié Client (partner of the move, else of the transfer) right away.
+# SNs whose last move is already this line or a later one are left as they are.
+has_companion = 'x_studio_companion' in env['stock.lot']._fields
+
+for picking in records:
+    for ml in picking.move_line_ids:
+        if ml.state != 'done' or not ml.lot_id:
+            continue
+        lot = ml.lot_id
+        last = lot.fal_last_move_id
+        if last and last.date and ml.date and last.date >= ml.date:
+            continue
+        vals = {'fal_last_move_id': ml.id}
+        partner = ml.move_id.partner_id or picking.partner_id
+        if has_companion and partner:
+            vals['x_studio_companion'] = partner.id
+        lot.write(vals)
+]]></field>
+    </record>
+
+    <record id="automation_backorder_name" model="base.automation">
+        <field name="name">[FAL] GME - Change the sequence name for backorder (NEW to RELIQUAT)</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="trigger">on_create</field>
+        <field name="filter_domain">[("company_id.name", "=", "GME LOG"), ("backorder_id", "!=", False)]</field>
+    </record>
+    <record id="automation_backorder_name_code" model="ir.actions.server">
+        <field name="name">[FAL] GME - Change the sequence name for backorder (NEW to RELIQUAT)</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="usage">base_automation</field>
+        <field name="base_automation_id" ref="automation_backorder_name"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+for picking in records:
+    if not picking.backorder_id or not picking.name:
+        continue
+    sequence = picking.picking_type_id.sequence_id
+    if not sequence:
+        continue
+    # Prefix with %(year)s, %(month)s etc. replaced by real values
+    prefix, dummy = sequence._get_prefix_suffix()
+    if 'NEW' not in prefix or not picking.name.startswith(prefix):
+        continue
+    new_prefix = prefix.replace('NEW', 'RELIQUAT')
+    picking.write({'name': new_prefix + picking.name[len(prefix):]})
+]]></field>
+    </record>
+    <record id="automation_no_chip_lot_rename" model="base.automation">
+        <field name="name">[FAL] GME - Create new SN for products without chip</field>
+        <field name="model_id" ref="stock.model_stock_lot"/>
+        <field name="trigger">on_create_or_write</field>
+        <field name="filter_domain">[("name", "=like", "NC-TMP-%")]</field>
+        <field name="trigger_field_ids" eval="[Command.clear()]"/>
+    </record>
+    <record id="automation_no_chip_lot_rename_code" model="ir.actions.server">
+        <field name="name">[FAL] GME - Create new SN for products without chip</field>
+        <field name="model_id" ref="stock.model_stock_lot"/>
+        <field name="usage">base_automation</field>
+        <field name="base_automation_id" ref="automation_no_chip_lot_rename"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# Products without chip get a temporary SN at the scan or at +1 (NC-TMP-...).
+# The Barcode app keeps that name until the transfer is validated, so the SN is
+# renamed here, on the SN itself, as soon as it exists. Since 19.0.1.19.3 it
+# gets the next number of the product's own sequence ("Custom Lot/Serial" on
+# the product, Inventory tab), as for the Airbus V9 products (e.g. 0469641).
+# If the product has no own sequence, Odoo's standard serial sequence is used.
+Lot = env['stock.lot']
+for lot in records:
+    if lot.company_id.name != 'GME LOG':
+        continue
+    if not (lot.name or '').startswith('NC-TMP-'):
+        continue
+    tmpl = lot.product_id.product_tmpl_id
+    seq = tmpl.lot_sequence_id if 'lot_sequence_id' in tmpl._fields else False
+    new_sn = False
+    for attempt in range(20):
+        if seq:
+            candidate = seq.next_by_id()
+        else:
+            candidate = env['ir.sequence'].next_by_code('stock.lot.serial')
+        if not candidate:
+            break
+        if not Lot.search_count([('name', '=', candidate), ('product_id', '=', lot.product_id.id), ('company_id', 'in', [lot.company_id.id, False])]):
+            new_sn = candidate
+            break
+    if new_sn:
+        lot.write({'name': new_sn})
+]]></field>
+    </record>
+    <record id="automation_return_new_unbuild" model="base.automation">
+        <field name="name">[FAL] GME - Retours Neuf: unbuild returned SN garments</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="trigger">on_create_or_write</field>
+        <field name="filter_pre_domain">[("state", "!=", "done"), ("picking_type_id.name", "ilike", "Retours Neuf")]</field>
+        <field name="filter_domain">[("state", "=", "done"), ("picking_type_id.name", "ilike", "Retours Neuf")]</field>
+        <field name="trigger_field_ids" eval="[Command.set([ref('stock.field_stock_picking__state')])]"/>
+    </record>
+    <record id="automation_return_new_unbuild_code" model="ir.actions.server">
+        <field name="name">[FAL] GME - Retours Neuf: unbuild returned SN garments</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="usage">base_automation</field>
+        <field name="base_automation_id" ref="automation_return_new_unbuild"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# Retours Neuf: unbuild each returned SN garment into its plain (NOSN) version.
+# Works for every warehouse:
+#   - NOSN location = putaway rule of the NOSN product if it is in the return's
+#     warehouse, otherwise the "NOSN/Picking" location of that warehouse;
+#   - the unbuild is done directly (no confirmation step), so it never stays in draft;
+#   - products without BoM can't be unbuilt: their SN is archived and decoupled
+#     from the companion directly.
+
+def find_nosn_location(product, warehouse):
+    code_nosn = (product.default_code or '') + '-NOSN'
+    product_nosn = env['product.product'].search([('default_code', '=ilike', code_nosn)], limit=1)
+    if product_nosn:
+        # (plain loop: closures/lambdas using local variables are forbidden here)
+        for rule in product_nosn.putaway_rule_ids:
+            if rule.location_in_id.warehouse_id == warehouse:
+                return rule.location_in_id.id
+    location = env['stock.location'].search([
+        ('warehouse_id', '=', warehouse.id),
+        ('complete_name', 'ilike', 'NOSN/Picking'),
+    ], limit=1)
+    return location.id if location else 47  # 47 = A09 NOSN/Picking (old default)
+
+for picking in records:
+    warehouse = picking.picking_type_id.warehouse_id
+    for sml in picking.move_line_ids:
+        product = sml.product_id
+        lot = sml.lot_id
+        if not lot:
+            log("Retour Neuf %s: no SN on the line for %s, skipped"
+                % (picking.name, product.display_name), level='warning')
+            continue
+        if not product.bom_ids:
+            # No BoM: no unbuild possible, but the SN is still archived and freed.
+            lot.write({'active': False, 'x_studio_companion': False})
+            log("Retour Neuf %s: no BoM for %s, SN %s archived without unbuild"
+                % (picking.name, product.display_name, lot.name), level='info')
+            continue
+        unbuild = env['mrp.unbuild'].create({
+            'product_id': product.id,
+            'product_uom_id': product.uom_id.id,
+            'location_id': sml.location_dest_id.id,
+            'location_dest_id': find_nosn_location(product, warehouse),
+            'lot_id': lot.id,
+            'company_id': sml.company_id.id,
+            'bom_id': product.bom_ids[0].id,
+        })
+        # Direct unbuild: action_validate() may stop on an availability warning
+        # (which an automation can't confirm) and leave the unbuild in draft.
+        unbuild.action_unbuild()
+]]></field>
+    </record>
+
+    <record id="automation_unbuild_archive_sn" model="base.automation">
+        <field name="name">[FAL] GME - Archive SN and decouple companion when unbuild is done</field>
+        <field name="model_id" ref="mrp.model_mrp_unbuild"/>
+        <field name="trigger">on_create_or_write</field>
+        <field name="filter_pre_domain">[("state", "!=", "done")]</field>
+        <field name="filter_domain">[("state", "=", "done")]</field>
+        <field name="trigger_field_ids" eval="[Command.set([ref('mrp.field_mrp_unbuild__state')])]"/>
+    </record>
+    <record id="automation_unbuild_archive_sn_code" model="ir.actions.server">
+        <field name="name">[FAL] GME - Archive SN and decouple companion when unbuild is done</field>
+        <field name="model_id" ref="mrp.model_mrp_unbuild"/>
+        <field name="usage">base_automation</field>
+        <field name="base_automation_id" ref="automation_unbuild_archive_sn"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# When an unbuild is done: archive its SN and decouple the companion.
+for unbuild in records:
+    for lot in unbuild.lot_id:
+        lot.write({'active': False, 'x_studio_companion': False})
+]]></field>
+    </record>
+
+    <record id="automation_metier_analytic" model="base.automation">
+        <field name="name">[FAL] GME - Set the métier analytic account on dotation lines</field>
+        <field name="model_id" ref="sale.model_sale_order_line"/>
+        <field name="trigger">on_create_or_write</field>
+        <field name="filter_domain">[("order_id.company_id.name", "=", "GME LOG")]</field>
+        <field name="trigger_field_ids" eval="[Command.set([ref('sale.field_sale_order_line__product_id')])]"/>
+    </record>
+    <record id="automation_metier_analytic_code" model="ir.actions.server">
+        <field name="name">[FAL] GME - Set the métier analytic account on dotation lines</field>
+        <field name="model_id" ref="sale.model_sale_order_line"/>
+        <field name="usage">base_automation</field>
+        <field name="base_automation_id" ref="automation_metier_analytic"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# Métier analytic: on dotation lines (sale order lines) of a garment that can
+# carry a sérigraphie, set the analytic account of the companion's métier
+# (field "Sérigraphie"), taken from the analytic plan "Métier GME".
+# Garments concerned (GME request 02/12/2026): Airbus plain garments tracked
+# by SN (ZGME / AIR / SN / AIRBUS - BLEU: chemise, chemisette, polo, sweat,
+# tee-shirt), and the métier products (categories containing METIER).
+# The AIR.SK branch (quantity-tracked) is not used on dotations: excluded.
+# Other analytic accounts on the line (e.g. the GME project) are kept;
+# a previous métier account is replaced.
+PLAN_NAME = 'Métier GME'
+METIER_FIELD = 'x_studio_gme_srigraphie'
+METIER_CATEGORY_KEYWORD = 'METIER'
+PLAIN_CATEGORY_SUFFIXES = [
+    'AIR / SN / AIRBUS - BLEU / CHEMISE',
+    'AIR / SN / AIRBUS - BLEU / CHEMISETTE',
+    'AIR / SN / AIRBUS - BLEU / POLO',
+    'AIR / SN / AIRBUS - BLEU / SWEAT',
+    'AIR / SN / AIRBUS - BLEU / TEE-SHIRT BLEU',
+]
+
+def is_serigraphie_garment(product):
+    path = (product.categ_id.complete_name or '').upper()
+    if METIER_CATEGORY_KEYWORD in path:
+        return True
+    for suffix in PLAIN_CATEGORY_SUFFIXES:
+        if path.endswith(suffix):
+            return True
+    return False
+
+plan_accounts = env['account.analytic.account'].search([('plan_id.name', '=', PLAN_NAME)])
+
+def without_metier(distribution):
+    # the line's analytic, minus any account of the Métier plan
+    kept = {}
+    for key, pct in (distribution or {}).items():
+        ids = [int(i) for i in str(key).split(',') if i]
+        if not any(i in plan_accounts.ids for i in ids):
+            kept[key] = pct
+    return kept
+
+for line in records:
+    product = line.product_id
+    metier = line.order_id.partner_id[METIER_FIELD]
+    if not product or not is_serigraphie_garment(product) or not metier:
+        # Not a printed garment (or no métier on the employee): remove a métier
+        # analytic left over from a previous product on this line.
+        cleaned = without_metier(line.analytic_distribution)
+        if cleaned != (line.analytic_distribution or {}):
+            line.write({'analytic_distribution': cleaned or False})
+        continue
+    account = env['account.analytic.account']
+    for acc in plan_accounts:
+        if acc.name == metier:
+            account = acc
+            break
+    if not account:
+        log("Métier analytic: no account named '%s' in plan '%s' (order %s)"
+            % (metier, PLAN_NAME, line.order_id.name), level='warning')
+        continue
+
+    dist = without_metier(line.analytic_distribution)
+    dist[str(account.id)] = 100
+    if dist != (line.analytic_distribution or {}):
+        line.write({'analytic_distribution': dist})
+]]></field>
+    </record>
+
+    <record id="automation_ssortnew_print" model="base.automation">
+        <field name="name">[FAL] GME - Print preparation slip when SSORTNEW is "En attente"</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="trigger">on_create_or_write</field>
+        <!-- No trigger field: the employee data (x_studio_matricule) is written on the
+             transfer just after it becomes "En attente", so the rule runs on any write
+             and prints once the matricule is there. printed = True prevents a 2nd print. -->
+        <field name="filter_domain">[("company_id", "=", 3), ("name", "ilike", "/SSORTNEW/"), ("state", "=", "confirmed"), ("printed", "=", False), ("x_studio_matricule", "!=", False)]</field>
+        <field name="trigger_field_ids" eval="[Command.clear()]"/>
+    </record>
+    <record id="automation_ssortnew_print_code" model="ir.actions.server">
+        <field name="name">[FAL] GME - Print preparation slip when SSORTNEW is "En attente"</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="usage">base_automation</field>
+        <field name="base_automation_id" ref="automation_ssortnew_print"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# Print the preparation slip when an SSORTNEW transfer is "En attente" (confirmed)
+# AND its employee data is filled (x_studio_matricule), so the slip is never empty.
+# Direct Print's "status change" scenario only runs on reservations, so transfers
+# created directly "En attente" never triggered it. This rule sends the print itself,
+# using the report and printer of the Direct Print scenario whose domain mentions
+# SSORTNEW: GME keeps choosing the printer in Direct Print as usual.
+# The scenario is read even when ARCHIVED, and should stay archived: if it is
+# active, Direct Print prints it too and the slip comes out twice.
+# To switch this print off, archive this automated action.
+ATTACH_COPY = False   # True = keep a PDF copy of the printed slip in the transfer's chatter (for checking)
+
+for picking in records:
+    if picking.printed:
+        continue   # already printed (e.g. the rule was triggered again by a write made while printing)
+    try:
+        scenario = env['printnode.scenario'].with_context(active_test=False).search([('domain', 'ilike', 'SSORTNEW')], limit=1)
+        if not scenario:
+            continue
+        report = scenario.report_id
+        printer = scenario.printer_id
+        if not report or not printer:
+            log("SSORTNEW print: the SSORTNEW scenario has no report or no printer", level='warning')
+            continue
+        # Mark as printed BEFORE printing: printing writes on the transfer, which
+        # re-triggers this rule; the flag makes that second run skip.
+        picking.write({'printed': True})
+        printer.printnode_print(report, picking)
+        if ATTACH_COPY:
+            # Keep a copy of the printed slip in the transfer's chatter (for checking)
+            try:
+                pdf, _ = env['ir.actions.report']._render_qweb_pdf(report.report_name, picking.ids)
+                picking.message_post(
+                    body="Bon de prélèvement envoyé à l'imprimante %s (copie jointe)." % printer.name,
+                    attachments=[("Bon de prelevement %s.pdf" % picking.name.replace('/', '-'), pdf)],
+                )
+            except Exception as e2:
+                log("SSORTNEW print: copy not attached for %s: %s" % (picking.name, e2), level='warning')
+    except Exception as e:
+        # Never block the dotation because of a printing problem
+        log("SSORTNEW print failed for %s: %s" % (picking.name, e), level='warning')
+]]></field>
+    </record>
+
+    <record id="automation_lot_serigraphie" model="base.automation">
+        <field name="name">[FAL] GME - Record the sérigraphie on the SN when SSORTNEW / SSORTRELIQUAT is done</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="trigger">on_create_or_write</field>
+        <field name="filter_pre_domain">[("state", "!=", "done")]</field>
+        <!-- "/SSORT" covers V9/SSORTNEW and its backorders V9/SSORTRELIQUAT -->
+        <field name="filter_domain">[("company_id", "=", 3), ("name", "ilike", "/SSORT"), ("state", "=", "done")]</field>
+        <field name="trigger_field_ids" eval="[Command.set([ref('stock.field_stock_picking__state')])]"/>
+    </record>
+    <record id="automation_lot_serigraphie_code" model="ir.actions.server">
+        <field name="name">[FAL] GME - Record the sérigraphie on the SN when SSORTNEW / SSORTRELIQUAT is done</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="usage">base_automation</field>
+        <field name="base_automation_id" ref="automation_lot_serigraphie"/>
+        <field name="state">code</field>
+        <field name="code"><![CDATA[
+# Point 4 (GME request 02/12/2026): when the first dotation transfer
+# (V9/SSORTNEW) is validated, record the employee's Sérigraphie (métier) on the
+# serial number of each garment that can carry one: Airbus plain garments
+# tracked by SN (chemise, chemisette, polo, sweat, tee-shirt) and métier
+# products. The garment keeps its product; only its SN records the métier,
+# so it shows on the employee's profile (Log RFID) and on documents.
+METIER_FIELD = 'x_studio_gme_srigraphie'
+METIER_CATEGORY_KEYWORD = 'METIER'
+PLAIN_CATEGORY_SUFFIXES = [
+    'AIR / SN / AIRBUS - BLEU / CHEMISE',
+    'AIR / SN / AIRBUS - BLEU / CHEMISETTE',
+    'AIR / SN / AIRBUS - BLEU / POLO',
+    'AIR / SN / AIRBUS - BLEU / SWEAT',
+    'AIR / SN / AIRBUS - BLEU / TEE-SHIRT BLEU',
+]
+
+def is_serigraphie_garment(product):
+    path = (product.categ_id.complete_name or '').upper()
+    if METIER_CATEGORY_KEYWORD in path:
+        return True
+    for suffix in PLAIN_CATEGORY_SUFFIXES:
+        if path.endswith(suffix):
+            return True
+    return False
+
+for picking in records:
+    employee = picking.partner_id or picking.sale_id.partner_id
+    metier = employee[METIER_FIELD] if employee else False
+    if not metier:
+        continue
+    for sml in picking.move_line_ids:
+        lot = sml.lot_id
+        if not lot or not is_serigraphie_garment(sml.product_id):
+            continue
+        if lot.x_studio_serigraphie != metier:
+            lot.write({'x_studio_serigraphie': metier})
+]]></field>
+    </record>
+</odoo>

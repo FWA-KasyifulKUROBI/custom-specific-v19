@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="fal_view_company_form_inherit" model="ir.ui.view">
+        <field name="name">res.company.form.inherit.qjmotor</field>
+        <field name="model">res.company</field>
+        <field name="inherit_id" ref="base.view_company_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='general_info']/group" position="after">
+                <group name="fal_payment_validation_group" string="Payment &amp; Delivery Validation">
+                    <field name="fal_enable_90_day_payment_validation"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>

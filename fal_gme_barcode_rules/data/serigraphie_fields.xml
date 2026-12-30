@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Sérigraphie (métier) printed on the garment, recorded on its serial number
+         when the first dotation transfer (V9/SSORTNEW) is validated. -->
+    <record id="field_stock_lot_x_studio_serigraphie" model="ir.model.fields">
+        <field name="model_id" ref="stock.model_stock_lot"/>
+        <field name="name">x_studio_serigraphie</field>
+        <field name="field_description">Sérigraphie</field>
+        <field name="ttype">char</field>
+        <field name="state">manual</field>
+        <field name="copied" eval="False"/>
+        <field name="help">Métier (sérigraphie) of the garment, copied from the employee's Sérigraphie when the first dotation transfer is validated.</field>
+    </record>
+
+    <!-- Show it on the standard serial number form and list -->
+    <record id="view_stock_lot_form_serigraphie" model="ir.ui.view">
+        <field name="name">stock.lot.form.fal.serigraphie</field>
+        <field name="model">stock.lot</field>
+        <field name="inherit_id" ref="stock.view_production_lot_form"/>
+        <field name="arch" type="xml">
+            <field name="product_id" position="after">
+                <field name="x_studio_serigraphie" readonly="1" invisible="not x_studio_serigraphie"/>
+            </field>
+        </field>
+    </record>
+    <record id="view_stock_lot_list_serigraphie" model="ir.ui.view">
+        <field name="name">stock.lot.list.fal.serigraphie</field>
+        <field name="model">stock.lot</field>
+        <field name="inherit_id" ref="stock.view_production_lot_tree"/>
+        <field name="arch" type="xml">
+            <field name="product_id" position="after">
+                <field name="x_studio_serigraphie" optional="show"/>
+            </field>
+        </field>
+    </record>
+</odoo>
